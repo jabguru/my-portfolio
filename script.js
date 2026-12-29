@@ -1,204 +1,170 @@
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
-// ---------------------------------------------------------------------------
-// Hero: the pieces around the name lean toward the pointer, each by its own
-// depth, so the nearer ones move more. Touch screens just get the slow drift.
-// ---------------------------------------------------------------------------
-const drift = document.querySelector('[data-drift]');
-if (drift && !reducedMotion && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-    const hero = drift.closest('.hero');
-    hero.addEventListener('pointermove', (e) => {
-        const r = drift.getBoundingClientRect();
-        const clamp = (v) => Math.max(-1, Math.min(1, v));
-        drift.style.setProperty('--px', clamp((e.clientX - (r.left + r.width / 2)) / (r.width / 2)).toFixed(3));
-        drift.style.setProperty('--py', clamp((e.clientY - (r.top + r.height / 2)) / (r.height / 2)).toFixed(3));
-    });
-    hero.addEventListener('pointerleave', () => {
-        drift.style.setProperty('--px', '0');
-        drift.style.setProperty('--py', '0');
-    });
+const el = (cls, vars = {}) => {
+    const d = document.createElement('div');
+    d.className = cls;
+    Object.entries(vars).forEach(([k, v]) => d.style.setProperty(k, v));
+    return d;
+};
+
+// A screenshot stood up as a phone with some thickness
+function buildDevice(src, h) {
+    const url = new URL(src, document.baseURI).href;
+    const device = el('device', { '--shot': `url("${url}")`, '--h': h });
+    for (let k = 6; k > 0; k--) device.append(el('edge', { '--k': k }));
+    device.append(el('base'));
+    return device;
 }
 
-// The time in the phone's corner is the real time in Lagos
-const clocks = document.querySelectorAll('[data-lagos-time]');
-if (clocks.length) {
-    const lagos = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit' });
-    const tick = () => {
-        const now = lagos.format(new Date());
-        clocks.forEach((c) => { c.textContent = now; });
-    };
-    tick();
-    setInterval(tick, 15000);
-}
-
-// ---------------------------------------------------------------------------
-// Apps: a sideways slider. Swiping and trackpads scroll the track natively;
-// the names and arrows jump to an app. It moves on by itself every few
-// seconds (the current name's line fills up as the timer), and holds still
-// while the pointer is over it, something in it has focus, it's off screen,
-// or the visitor pressed pause. Reduced motion: no slideshow.
-// ---------------------------------------------------------------------------
-const track = document.querySelector('.app-track');
-const appNav = document.querySelector('[data-app-nav]');
-if (track) {
-    const DWELL = 6000;
-    const section = track.closest('section');
-    const slides = [...track.querySelectorAll('.app')];
-    const tabs = appNav ? [...appNav.querySelectorAll('[data-go]')] : [];
-    const tabBox = appNav?.querySelector('.app-tabs');
-    const pauseBtn = appNav?.querySelector('[data-pause]');
-    const dotBox = document.querySelector('[data-app-dots]');
-    const dots = slides.map((slide, n) => {
-        if (!dotBox) return null;
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.setAttribute('aria-label', `Show ${tabs[n]?.textContent ?? `app ${n + 1}`}`);
-        b.setAttribute('aria-current', String(n === 0));
-        b.addEventListener('click', () => go(n));
-        dotBox.append(b);
-        return b;
+// Apps: stand each pair of screenshots up as two phones, and let the names
+// down the side choose which app is showing. If a whole app fits on the screen,
+// scrolling moves through them too.
+const apps = document.querySelector('.apps');
+if (apps) {
+    const articles = [...apps.querySelectorAll('.app')];
+    const stage = apps.querySelector('.apps-stage');
+    const names = apps.querySelector('.app-names');
+    const buttons = [...names.children];
+    const sources = [...apps.querySelectorAll('.app-shots img')].map((i) => i.src);
+    articles.forEach((article) => {
+        const box = article.querySelector('.app-shots');
+        const shots = [...box.querySelectorAll('img')];
+        box.setAttribute('role', 'img');
+        box.setAttribute('aria-label', shots.map((i) => i.alt).join(', '));
+        box.replaceChildren(...shots.map((img, n) => {
+            const device = buildDevice(img.getAttribute('src'), img.getAttribute('height'));
+            if (n) device.classList.add('second');
+            return device;
+        }));
+        box.classList.add('built');
     });
-    if (dotBox) dotBox.hidden = false;
-    let current = 0;
-    let inView = false;
-
-    const go = (i) => {
-        const n = slides.length;
-        const target = ((i % n) + n) % n;
-        track.scrollTo({ left: target * track.clientWidth, behavior: reducedMotion ? 'auto' : 'smooth' });
-    };
-    const show = (i) => {
-        current = i;
-        dots.forEach((d, n) => d?.setAttribute('aria-current', String(n === i)));
-        tabs.forEach((t, n) => t.setAttribute('aria-current', String(n === i)));
-        // keep the current name visible when the names scroll sideways (phones)
-        const tab = tabs[i];
-        if (tab && tabBox && tabBox.scrollWidth > tabBox.clientWidth) {
-            tabBox.scrollTo({ left: tab.offsetLeft - tabBox.offsetLeft - 8, behavior: reducedMotion ? 'auto' : 'smooth' });
-        }
-        if (inView) slides[i].classList.add('in');
-    };
-
-    // --- slideshow ---------------------------------------------------------
-    const autoplay = !reducedMotion && appNav;
-    const hold = { hover: false, focus: false, user: false };
-    const sync = () => {
-        if (!autoplay) return;
-        const paused = hold.hover || hold.focus || hold.user || !inView || document.hidden;
-        appNav.classList.toggle('paused', paused);
-    };
-    // start the current name's timer again from zero
-    const restart = () => {
-        if (!autoplay) return;
-        appNav.classList.remove('autoplay');
-        void appNav.offsetWidth;
-        appNav.classList.add('autoplay');
-    };
-    if (autoplay) {
-        appNav.style.setProperty('--dwell', `${DWELL}ms`);
-        appNav.classList.add('autoplay');
-        appNav.addEventListener('animationend', (e) => {
-            if (e.animationName === 'dwell') go(current + 1);
+    let current = -1;
+    const show = (n) => {
+        if (n === current) return;
+        current = n;
+        articles.forEach((x, i) => {
+            x.classList.toggle('on', i === n);
+            x.classList.toggle('past', i < n);
         });
-        section.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { hold.hover = true; sync(); } });
-        section.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { hold.hover = false; sync(); } });
-        section.addEventListener('focusin', () => { hold.focus = true; sync(); });
-        section.addEventListener('focusout', (e) => { if (!section.contains(e.relatedTarget)) { hold.focus = false; sync(); } });
-        document.addEventListener('visibilitychange', sync);
-        // a finger on the slider resets the timer so it never moves mid-swipe
-        track.addEventListener('touchstart', restart, { passive: true });
-        if (pauseBtn) {
-            pauseBtn.hidden = false;
-            pauseBtn.addEventListener('click', () => {
-                hold.user = !hold.user;
-                pauseBtn.classList.toggle('is-paused', hold.user);
-                pauseBtn.setAttribute('aria-label', hold.user ? 'Play the slideshow' : 'Pause the slideshow');
-                sync();
-            });
-        }
-    }
-
-    // --- controls ----------------------------------------------------------
-    if (appNav) {
-        appNav.hidden = false;
-        tabs.forEach((t) => t.addEventListener('click', () => go(Number(t.dataset.go))));
-        appNav.querySelector('[data-prev]')?.addEventListener('click', () => go(current - 1));
-        appNav.querySelector('[data-next]')?.addEventListener('click', () => go(current + 1));
-    }
-    [track, appNav].forEach((el) => el?.addEventListener('keydown', (e) => {
-        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-        e.preventDefault();
-        go(current + (e.key === 'ArrowRight' ? 1 : -1));
-    }));
-
-    if ('IntersectionObserver' in window) {
-        const seen = new IntersectionObserver((entries) => {
-            entries.forEach((entry) => {
-                if (entry.isIntersecting) show(slides.indexOf(entry.target));
-            });
-        }, { root: track, threshold: 0.6 });
-        slides.forEach((s) => seen.observe(s));
-        // screens animate, and the slideshow runs, only while the slider is on screen
-        new IntersectionObserver(([entry]) => {
-            inView = entry.isIntersecting;
-            if (inView) slides[current].classList.add('in');
-            sync();
-        }, { threshold: 0.25 }).observe(track);
-    } else {
-        slides.forEach((s) => s.classList.add('in'));
-    }
-    if (reducedMotion) slides.forEach((s) => s.classList.add('in'));
-    sync();
-}
-
-// ---------------------------------------------------------------------------
-// Stack: the tool tiles pop in, one after another, the first time it's seen
-// ---------------------------------------------------------------------------
-const stack = document.querySelector('[data-stack]');
-if (stack) {
-    stack.querySelectorAll('.tool-icon').forEach((t, n) => t.style.setProperty('--n', n));
-    if ('IntersectionObserver' in window && !reducedMotion) {
-        const seenStack = new IntersectionObserver(([entry]) => {
-            if (!entry.isIntersecting) return;
-            stack.classList.add('in');
-            seenStack.disconnect();
-        }, { threshold: 0.15 });
-        seenStack.observe(stack);
-    } else {
-        stack.classList.add('in');
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Header menu on small screens
-// ---------------------------------------------------------------------------
-const menuToggle = document.querySelector('.menu-toggle');
-const nav = document.getElementById('nav');
-if (menuToggle && nav) {
-    const setMenu = (open) => {
-        nav.classList.toggle('open', open);
-        menuToggle.setAttribute('aria-expanded', String(open));
+        buttons.forEach((b, i) => b.setAttribute('aria-current', String(i === n)));
+        ['--field', '--on'].forEach((v) => stage.style.setProperty(v, articles[n].style.getPropertyValue(v)));
     };
-    menuToggle.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
-    nav.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+    names.hidden = false;
+    show(0);
+
+    let pinned = false;
+    const step = () => (apps.offsetHeight - stage.offsetHeight) / articles.length;
+    const measure = () => {
+        pinned = !reducedMotion && innerWidth > 860 && stage.offsetHeight <= innerHeight + 1;
+        apps.classList.toggle('pinned', pinned);
+    };
+
+    // One change per app, however the page is scrolled. While the page is flying
+    // past (a menu link, the End key) it waits, so the colours never flash by.
+    let lastY = scrollY;
+    let lastT = 0;
+    let settle = 0;
+    let queued = false;
+    const follow = () => {
+        if (pinned) show(Math.floor(clamp(-apps.getBoundingClientRect().top / step(), 0, articles.length - 0.01)));
+    };
+    addEventListener('scroll', () => {
+        if (!pinned || queued) return;
+        queued = true;
+        requestAnimationFrame((t) => {
+            queued = false;
+            const speed = Math.abs(scrollY - lastY) / Math.max(1, t - lastT);
+            lastY = scrollY;
+            lastT = t;
+            clearTimeout(settle);
+            if (speed < 6) follow(); else settle = setTimeout(follow, 80);
+        });
+    }, { passive: true });
+    addEventListener('resize', () => { measure(); follow(); });
+    document.fonts?.ready.then(() => { measure(); follow(); });
+    measure();
+    follow();
+
+    const choose = (i) => {
+        show(i);
+        if (!pinned) return;
+        // The stage is held still, so the page can move underneath it unseen
+        const top = apps.getBoundingClientRect().top;
+        const held = top <= 1 && top >= stage.offsetHeight - apps.offsetHeight - 1;
+        scrollTo({ top: top + scrollY + step() * (i + 0.4), behavior: held ? 'instant' : 'smooth' });
+    };
+    buttons.forEach((b, i) => {
+        b.addEventListener('click', () => choose(i));
+        b.addEventListener('keydown', (e) => {
+            const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+            if (!by) return;
+            e.preventDefault();
+            const next = (i + by + buttons.length) % buttons.length;
+            buttons[next].focus({ preventScroll: true });
+            choose(next);
+        });
+    });
+
+    // Decode the screenshots before they are needed, so no swap stutters
+    new IntersectionObserver((entries, io) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        sources.forEach((src) => { const i = new Image(); i.src = src; i.decode().catch(() => {}); });
+    }, { rootMargin: '100% 0px' }).observe(apps);
 }
 
 // ---------------------------------------------------------------------------
-// Contact: copy the email address
+// Stack: the row nearest the middle of the screen, or under the pointer,
+// slides its layer out.
 // ---------------------------------------------------------------------------
-const copyButton = document.querySelector('[data-copy]');
-if (copyButton && navigator.clipboard) {
-    copyButton.hidden = false;
-    let reset;
-    copyButton.addEventListener('click', async () => {
+const parts = [...document.querySelectorAll('.part')];
+if (parts.length) {
+    const slabs = [...document.querySelectorAll('.slab')];
+    const pick = (n) => [parts, slabs].forEach((set) => set.forEach((x, i) => x.classList.toggle('on', i === n)));
+    pick(0);
+    parts.forEach((p, i) => p.addEventListener('pointerenter', () => pick(i)));
+    const seen = new IntersectionObserver((entries) => {
+        entries.forEach((e) => { if (e.isIntersecting) pick(parts.indexOf(e.target)); });
+    }, { rootMargin: '-50% 0px -49% 0px' });
+    parts.forEach((p) => seen.observe(p));
+}
+
+// Entrances
+const rising = document.querySelectorAll('.rest .section > h2, .part, .how-body .statement, .checks li, .exp-intro > *, .jobs li, .project, .contact h2, .contact-body > *');
+if (!reducedMotion) {
+    const io = new IntersectionObserver((entries) => {
+        entries.filter((e) => e.isIntersecting).forEach((e, i) => {
+            e.target.style.setProperty('--d', `${i * 70}ms`);
+            e.target.classList.add('in');
+            // Hand the element back its own transitions once it has arrived
+            setTimeout(() => e.target.classList.remove('rise'), 1200 + i * 70);
+            io.unobserve(e.target);
+        });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    rising.forEach((x) => { x.classList.add('rise'); io.observe(x); });
+}
+
+// Side project clips play only while they are on screen
+const clips = document.querySelectorAll('[data-loop]');
+if (reducedMotion) clips.forEach((v) => { v.controls = true; });
+else {
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+        if (e.isIntersecting) e.target.play().catch(() => {}); else e.target.pause();
+    }), { threshold: 0.25 });
+    clips.forEach((v) => io.observe(v));
+}
+
+// Copy email
+const copy = document.querySelector('[data-copy]');
+if (copy && navigator.clipboard) {
+    copy.hidden = false;
+    copy.setAttribute('aria-live', 'polite');
+    copy.addEventListener('click', async () => {
         try {
-            await navigator.clipboard.writeText(copyButton.dataset.copy);
-            copyButton.textContent = 'Copied';
-        } catch {
-            copyButton.textContent = 'Couldn’t copy';
-        }
-        clearTimeout(reset);
-        reset = setTimeout(() => { copyButton.textContent = 'Copy email'; }, 2000);
+            await navigator.clipboard.writeText(copy.dataset.copy);
+            copy.textContent = 'Copied';
+        } catch { copy.textContent = 'Couldn’t copy'; }
+        setTimeout(() => { copy.textContent = 'Copy email'; }, 1800);
     });
 }
