@@ -223,8 +223,9 @@ h3 { font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.015
 .project { grid-column: span 4; }
 .project:nth-child(4), .project:nth-child(5) { grid-column: span 3; }
 .project.wide { grid-column: span 6; }
-.shot { border-radius: 24px; height: clamp(420px, 40vw, 600px); background: var(--raised); display: grid; place-items: end center; overflow: hidden; margin-bottom: 20px; }
-.shot img, .shot video { width: min(66%, 270px); height: 88%; object-fit: cover; object-position: top; border-radius: 26px 26px 0 0; transition: transform .7s var(--ease); }
+.shot { --h: clamp(420px, 40vw, 600px); border-radius: 24px; height: var(--h); background: var(--raised); display: grid; place-items: start center; overflow: hidden; margin-bottom: 20px; }
+/* Full width of the screen always shows; it is wide enough to run off the bottom of the card */
+.shot img, .shot video { width: max(min(66%, 270px), var(--h) * .43); height: auto; margin-top: calc(var(--h) * .12); border-radius: 26px 26px 0 0; transition: transform .7s var(--ease); }
 .project:hover .shot img, .project:hover .shot video { transform: translateY(-14px); }
 .project:nth-child(1) .shot { background: #2f7f6d; }
 .project:nth-child(2) .shot { background: #e9704a; }
@@ -232,9 +233,13 @@ h3 { font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.015
 .project:nth-child(4) .shot { background: #7fd3a8; }
 .project:nth-child(5) .shot { background: #0a1660; }
 .project.wide .shot { place-items: stretch; }
-.project.wide .shot img { width: 100%; height: 100%; border-radius: 0; object-position: center; }
+.project.wide .shot img { width: 100%; height: 100%; margin: 0; border-radius: 0; object-fit: cover; }
 .project.wide:hover .shot img { transform: scale(1.04); }
 .project p { margin-top: 6px; }
+@media (min-width: 861px) and (max-width: 1080px) {
+    .project:nth-child(4), .project:nth-child(5) { grid-column: span 6; }
+    .project.wide { grid-column: 1 / -1; }
+}
 .made { font-weight: 600; }
 .made a { white-space: nowrap; text-underline-offset: 4px; }
 
@@ -319,7 +324,7 @@ h3 { font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.015
     .did { grid-column: 1 / -1; order: 2; margin-top: 16px; }
     .projects { gap: 56px 0; }
     .project.project { grid-column: 1 / -1; }
-    .shot { height: 440px; }
+    .shot { --h: 440px; }
     .project.wide .shot { height: 62vw; }
     .contact > .wrap { padding-bottom: 0; }
     .me-again { --w: 118vw; position: static; display: block; max-width: none; margin: 32px 0 -31vw calc(50% - 59vw); }
