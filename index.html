@@ -7,10 +7,18 @@
 <meta name="description"
         content="Julius Alibrown is a mobile engineer in Lagos who ships iOS and Android apps with Flutter, and native iPhone apps with Swift. Work includes TellerOne, Contree, Spendory, AjoCard, Save Simple and iJot." />
 <meta name="theme-color" content="#BDF0D3" />
+<script>
+(() => { // Before the first paint, so the page never flashes the wrong colours
+    let t; try { t = localStorage.theme; } catch {}
+    if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = t;
+    if (t === 'dark') document.querySelector('meta[name=theme-color]').content = '#143F32';
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" />
-<link rel="stylesheet" href="styles.css?v=52" />
+<link rel="stylesheet" href="styles.css?v=55" />
 <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
@@ -20,7 +28,7 @@
 <div class="hero" id="top">
 <header class="top wrap">
 <a class="who" href="#top"><span class="photo" role="img" aria-label="Julius Alibrown"></span><span>Mobile engineer, Lagos</span></a>
-<nav aria-label="Main"><a href="#apps">Apps</a><a href="#experience">Experience</a><a href="#stack">Stack</a><a href="#contact">Contact</a><a href="https://drive.google.com/file/d/1GiCRpJ4y4slYvIouu8Mrq-16oKYgJNn5/view?usp=sharing" rel="noopener noreferrer" target="_blank">CV</a></nav>
+<nav aria-label="Main"><a href="#apps">Apps</a><a href="#experience">Experience</a><a href="#stack">Stack</a><a href="#contact">Contact</a><a href="https://drive.google.com/file/d/1GiCRpJ4y4slYvIouu8Mrq-16oKYgJNn5/view?usp=sharing" rel="noopener noreferrer" target="_blank">CV</a><button class="theme" type="button" aria-label="Dark mode" aria-pressed="false" hidden><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a.7.7 0 0 0-.95-.85 10 10 0 1 0 12.9 12.9.7.7 0 0 0-.85-.95z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 1.8v1.8M12 20.4v1.8M1.8 12h1.8M20.4 12h1.8M4.8 4.8l1.3 1.3M17.9 17.9l1.3 1.3M4.8 19.2l1.3-1.3M17.9 6.1l1.3-1.3"/></svg></button></nav>
 </header>
 <main>
 <section class="hero-main wrap" aria-labelledby="name">
@@ -152,6 +160,6 @@
 </div>
 </section>
 <footer class="foot wrap"><span>Julius Alibrown, mobile engineer in Lagos</span><span>© 2026</span></footer>
-<script src="script.js?v=52" defer></script>
+<script src="script.js?v=55" defer></script>
 </body>
 </html>

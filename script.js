@@ -168,3 +168,24 @@ if (copy && navigator.clipboard) {
         setTimeout(() => { copy.textContent = 'Copy email'; }, 1800);
     });
 }
+
+// Light and dark: the button wins and is remembered, otherwise follow the device
+const theme = document.querySelector('.theme');
+if (theme) {
+    const root = document.documentElement;
+    const device = matchMedia('(prefers-color-scheme: dark)');
+    const set = (t) => {
+        root.dataset.theme = t;
+        theme.setAttribute('aria-pressed', t === 'dark');
+        document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#143F32' : '#BDF0D3';
+    };
+    const saved = () => { try { return localStorage.theme; } catch { return undefined; } };
+    set(root.dataset.theme);
+    theme.hidden = false;
+    theme.addEventListener('click', () => {
+        const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        try { localStorage.theme = next; } catch { /* private browsing: lasts for this visit */ }
+        if (document.startViewTransition && !reducedMotion) document.startViewTransition(() => set(next)); else set(next);
+    });
+    device.addEventListener('change', (e) => { if (!saved()) set(e.matches ? 'dark' : 'light'); });
+}
