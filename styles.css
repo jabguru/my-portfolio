@@ -81,6 +81,7 @@ h3 { font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.015
 .hero h1 span { display: block; }
 .hero-lead { font-size: clamp(18px, calc(var(--c) * 1.75), 27px); line-height: 1.3; font-weight: 700; letter-spacing: -.01em; max-width: 15.5em; margin-top: 1.1em; }
 .hero-offer { font-size: clamp(16px, calc(var(--c) * 1.4), 21px); line-height: 1.45; font-weight: 500; max-width: 21em; margin-top: .7em; text-wrap: pretty; }
+.hero-offer span { display: block; }
 .hero-text .actions { margin-top: clamp(20px, calc(var(--s) * 44), 34px); }
 
 /* Floating pieces. --q is one hundredth of the space right of the portrait. */
@@ -107,7 +108,7 @@ h3 { font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.015
 .js .apps-body { flex: 1; display: grid; grid-template-columns: auto 1fr minmax(250px, min(20vw, 400px)); column-gap: 3vw; padding-top: 32px; }
 /* When a whole app fits on the screen, the stage holds still and scrolling moves
    through the names. Otherwise the section scrolls past and the names are tapped. */
-.apps.pinned { height: calc(100svh + 6 * 70svh); }
+.apps.pinned { height: calc(100svh + 6 * 45svh); }
 .apps.pinned .apps-stage { position: sticky; top: 0; }
 .app-names { grid-area: 1 / 1; display: grid; justify-items: start; align-self: center; z-index: 1; }
 .app-names button { font-size: clamp(32px, min(3.8vw, 9svh), 92px); font-weight: 900; font-stretch: 112%; letter-spacing: -.045em; line-height: 1; opacity: .42; border-radius: 6px; transform-origin: 0 50%; transition: opacity .45s var(--ease), translate .6s var(--ease); }
@@ -182,8 +183,11 @@ h3 { font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.015
 /* Experience ------------------------------------------------------------------ */
 .exp-intro { display: grid; grid-template-columns: 2fr 1fr; gap: 5vw; margin: clamp(36px, 4vw, 64px) 0 clamp(56px, 6vw, 96px); }
 .exp-intro .btn { margin-top: 22px; }
-.jobs { display: grid; gap: 40px; }
-.jobs li { display: grid; grid-template-columns: 52px 1fr 1.7fr; gap: 20px; align-items: center; }
+.jobs { display: grid; gap: 56px; }
+.jobs > li { display: grid; grid-template-columns: 52px 1.35fr 1fr; gap: 20px; align-items: start; }
+.job-text { max-width: 38em; padding-right: 3vw; }
+.did { list-style: disc; padding-left: 1.1em; margin-top: 12px; display: grid; gap: 6px; }
+.did li::marker { color: var(--green); }
 .job-logo { width: 52px; height: 52px; object-fit: contain; border-radius: 12px; background: var(--paper); }
 .job-logo[src$=".svg"] { padding: 8px; }
 .job-logo[src*="sisuvon"] { background: var(--ink); }
@@ -241,8 +245,8 @@ h3 { font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.015
 @media (max-width: 860px) {
     body { font-size: 17px; }
     .top { min-height: 72px; font-size: 16px; }
-    .who span:last-child, .top nav a[href="#stack"], .top nav a[href="#experience"] { display: none; }
-    .top nav { gap: 22px; }
+    .who span:last-child, .top nav a[href="#stack"] { display: none; }
+    .top nav { gap: clamp(10px, 4vw, 22px); }
     .hero { --s: min(var(--c) * .104, .66px); min-height: 0; }
     .hero-main { display: flex; flex-direction: column; }
     .me { position: static; align-self: center; flex: none; margin: 0; height: calc(var(--s) * 1078); object-fit: cover; object-position: 0 0; }
@@ -282,8 +286,12 @@ h3 { font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.015
     .harbour::after { content: ''; display: block; height: 76vw; }
     .ship { right: auto; left: -58vw; }
     .checks { grid-template-columns: 1fr; gap: 28px; }
-    .jobs li { grid-template-columns: 52px 1fr; gap: 12px 16px; align-items: start; }
-    .job-when { grid-column: 1 / -1; }
+    /* Logo, name and role, then the dates, then what I did */
+    .jobs > li { grid-template-columns: 52px 1fr; gap: 0 16px; }
+    .job-logo { grid-row: 1 / 3; }
+    .job-text { display: contents; }
+    .job-when { grid-column: 1 / -1; order: 1; margin-top: 16px; }
+    .did { grid-column: 1 / -1; order: 2; margin-top: 16px; }
     .projects { gap: 56px 0; }
     .project.project { grid-column: 1 / -1; }
     .shot { height: 440px; }
@@ -306,6 +314,13 @@ h3 { font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.015
 @media (min-width: 861px) and (max-width: 1099px) {
     .hero-text .actions { gap: 8px; }
     .hero-text .btn { padding-inline: 12px; font-size: 15px; }
+}
+
+@media (min-width: 861px) and (max-width: 980px) {
+    .hero-text .btn { padding-inline: 10px; font-size: 14px; }
+}
+@media (max-width: 350px) {
+    .top nav a[href="#experience"] { display: none; }
 }
 
 /* Short laptop screens */

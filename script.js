@@ -131,7 +131,7 @@ if (parts.length) {
 }
 
 // Entrances
-const rising = document.querySelectorAll('.rest .section > h2, .part, .how-body .statement, .checks li, .exp-intro > *, .jobs li, .project, .contact h2, .contact-body > *');
+const rising = document.querySelectorAll('.rest .section > h2, .part, .how-body .statement, .checks li, .exp-intro > *, .jobs > li, .project, .contact h2, .contact-body > *');
 if (!reducedMotion) {
     const io = new IntersectionObserver((entries) => {
         entries.filter((e) => e.isIntersecting).forEach((e, i) => {
