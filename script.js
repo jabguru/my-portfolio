@@ -1,345 +1,191 @@
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
-/* ---------- Top bar + scroll progress ---------- */
-
-const topbar = document.getElementById('topbar');
-const progressBar = document.getElementById('scroll-progress');
-
-let progressTicking = false;
-const updateScrollChrome = () => {
-    progressTicking = false;
-    if (topbar) topbar.classList.toggle('is-scrolled', window.scrollY > 24);
-    if (progressBar) {
-        const max = document.documentElement.scrollHeight - window.innerHeight;
-        progressBar.style.transform = `scaleX(${max > 0 ? window.scrollY / max : 0})`;
-    }
+const el = (cls, vars = {}) => {
+    const d = document.createElement('div');
+    d.className = cls;
+    Object.entries(vars).forEach(([k, v]) => d.style.setProperty(k, v));
+    return d;
 };
-window.addEventListener('scroll', () => {
-    if (!progressTicking) {
-        progressTicking = true;
-        requestAnimationFrame(updateScrollChrome);
-    }
-}, { passive: true });
-updateScrollChrome();
 
-/* ---------- Lagos clock ---------- */
+// A screenshot stood up as a phone with some thickness
+function buildDevice(src, h) {
+    const url = new URL(src, document.baseURI).href;
+    const device = el('device', { '--shot': `url("${url}")`, '--h': h });
+    for (let k = 6; k > 0; k--) device.append(el('edge', { '--k': k }));
+    device.append(el('base'));
+    return device;
+}
 
-const clock = document.getElementById('local-time');
-if (clock) {
-    const formatter = new Intl.DateTimeFormat('en-GB', {
-        hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Lagos',
+// Apps: stand each pair of screenshots up as two phones, and let the names
+// down the side choose which app is showing. If a whole app fits on the screen,
+// scrolling moves through them too.
+const apps = document.querySelector('.apps');
+if (apps) {
+    const articles = [...apps.querySelectorAll('.app')];
+    const stage = apps.querySelector('.apps-stage');
+    const names = apps.querySelector('.app-names');
+    const buttons = [...names.children];
+    const sources = [...apps.querySelectorAll('.app-shots img')].map((i) => i.src);
+    articles.forEach((article) => {
+        const box = article.querySelector('.app-shots');
+        const shots = [...box.querySelectorAll('img')];
+        box.setAttribute('role', 'img');
+        box.setAttribute('aria-label', shots.map((i) => i.alt).join(', '));
+        box.replaceChildren(...shots.map((img, n) => {
+            const device = buildDevice(img.getAttribute('src'), img.getAttribute('height'));
+            if (n) device.classList.add('second');
+            return device;
+        }));
+        box.classList.add('built');
     });
-    const tick = () => { clock.textContent = `Lagos · ${formatter.format(new Date())} GMT+1`; };
-    tick();
-    setInterval(tick, 30_000);
-}
-
-/* ---------- Reveal on scroll ---------- */
-
-const revealEls = document.querySelectorAll('[data-reveal]');
-revealEls.forEach((el) => {
-    const delay = el.getAttribute('data-reveal-delay');
-    if (delay) el.style.setProperty('--reveal-delay', `${delay}ms`);
-});
-if (!reducedMotion && 'IntersectionObserver' in window) {
-    const revealObserver = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('is-visible');
-                revealObserver.unobserve(entry.target);
-            }
+    let current = -1;
+    const show = (n) => {
+        if (n === current) return;
+        current = n;
+        articles.forEach((x, i) => {
+            x.classList.toggle('on', i === n);
+            x.classList.toggle('past', i < n);
         });
-    }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
-    revealEls.forEach((el) => revealObserver.observe(el));
-} else {
-    revealEls.forEach((el) => el.classList.add('is-visible'));
-}
-
-/* Process connector line keys off the grid's own visibility */
-const processGrid = document.getElementById('process-grid');
-if (processGrid) {
-    if (!reducedMotion && 'IntersectionObserver' in window) {
-        const lineObserver = new IntersectionObserver((entries) => {
-            entries.forEach((entry) => {
-                if (entry.isIntersecting) {
-                    processGrid.classList.add('is-visible');
-                    lineObserver.disconnect();
-                }
-            });
-        }, { threshold: 0.3 });
-        lineObserver.observe(processGrid);
-    } else {
-        processGrid.classList.add('is-visible');
-    }
-}
-
-/* ---------- Count-up stats ---------- */
-
-/* data-count-since="YYYY-MM" derives whole years elapsed, so tenure never goes stale */
-document.querySelectorAll('[data-count-since]').forEach((el) => {
-    const [year, month] = el.dataset.countSince.split('-').map(Number);
-    const now = new Date();
-    let years = now.getFullYear() - year;
-    if (now.getMonth() + 1 < month) years -= 1;
-    el.dataset.count = String(Math.max(years, 0));
-});
-
-const counters = document.querySelectorAll('[data-count]');
-const runCounter = (el) => {
-    const target = parseFloat(el.dataset.count);
-    const suffix = el.dataset.countSuffix || '';
-    const duration = 1400;
-    const start = performance.now();
-    const step = (now) => {
-        const t = Math.min((now - start) / duration, 1);
-        const eased = 1 - Math.pow(1 - t, 3);
-        const value = Math.round(target * eased);
-        el.textContent = `${value.toLocaleString('en-US')}${suffix}`;
-        if (t < 1) requestAnimationFrame(step);
+        buttons.forEach((b, i) => b.setAttribute('aria-current', String(i === n)));
+        ['--field', '--on'].forEach((v) => stage.style.setProperty(v, articles[n].style.getPropertyValue(v)));
     };
-    requestAnimationFrame(step);
-};
-if (counters.length) {
-    if (!reducedMotion && 'IntersectionObserver' in window) {
-        const countObserver = new IntersectionObserver((entries) => {
-            entries.forEach((entry) => {
-                if (entry.isIntersecting) {
-                    runCounter(entry.target);
-                    countObserver.unobserve(entry.target);
-                }
-            });
-        }, { threshold: 0.6 });
-        counters.forEach((el) => countObserver.observe(el));
-    } else {
-        counters.forEach((el) => {
-            el.textContent = `${parseFloat(el.dataset.count).toLocaleString('en-US')}${el.dataset.countSuffix || ''}`;
+    names.hidden = false;
+    show(0);
+
+    let pinned = false;
+    const step = () => (apps.offsetHeight - stage.offsetHeight) / articles.length;
+    const measure = () => {
+        pinned = !reducedMotion && innerWidth > 860 && stage.offsetHeight <= innerHeight + 1;
+        apps.classList.toggle('pinned', pinned);
+    };
+
+    // One change per app, however the page is scrolled. While the page is flying
+    // past (a menu link, the End key) it waits, so the colours never flash by.
+    let lastY = scrollY;
+    let lastT = 0;
+    let settle = 0;
+    let queued = false;
+    const follow = () => {
+        if (pinned) show(Math.floor(clamp(-apps.getBoundingClientRect().top / step(), 0, articles.length - 0.01)));
+    };
+    addEventListener('scroll', () => {
+        if (!pinned || queued) return;
+        queued = true;
+        requestAnimationFrame((t) => {
+            queued = false;
+            const speed = Math.abs(scrollY - lastY) / Math.max(1, t - lastT);
+            lastY = scrollY;
+            lastT = t;
+            clearTimeout(settle);
+            if (speed < 6) follow(); else settle = setTimeout(follow, 80);
         });
-    }
-}
-
-/* ---------- Hero: crossfade + cursor tilt ---------- */
-
-const heroShots = document.querySelectorAll('.hero-shot');
-if (heroShots.length > 1 && !reducedMotion) {
-    let shotIndex = 0;
-    setInterval(() => {
-        heroShots[shotIndex].classList.remove('is-active');
-        shotIndex = (shotIndex + 1) % heroShots.length;
-        heroShots[shotIndex].classList.add('is-active');
-    }, 4200);
-}
-
-const heroStage = document.getElementById('hero-stage');
-const heroSection = document.getElementById('top');
-if (heroStage && heroSection && !reducedMotion && matchMedia('(pointer: fine)').matches) {
-    let targetX = 0, targetY = 0, currentX = 0, currentY = 0, tiltRaf = null;
-    const lerpTilt = () => {
-        currentX += (targetX - currentX) * 0.08;
-        currentY += (targetY - currentY) * 0.08;
-        heroStage.style.transform = `perspective(1100px) rotateY(${currentX}deg) rotateX(${currentY}deg)`;
-        if (Math.abs(targetX - currentX) > 0.01 || Math.abs(targetY - currentY) > 0.01) {
-            tiltRaf = requestAnimationFrame(lerpTilt);
-        } else {
-            tiltRaf = null;
-        }
-    };
-    const kickTilt = () => { if (!tiltRaf) tiltRaf = requestAnimationFrame(lerpTilt); };
-    heroSection.addEventListener('mousemove', (e) => {
-        const rect = heroStage.getBoundingClientRect();
-        const dx = (e.clientX - (rect.left + rect.width / 2)) / rect.width;
-        const dy = (e.clientY - (rect.top + rect.height / 2)) / rect.height;
-        targetX = Math.max(-1, Math.min(1, dx)) * 7;
-        targetY = Math.max(-1, Math.min(1, -dy)) * 5;
-        kickTilt();
-    });
-    heroSection.addEventListener('mouseleave', () => {
-        targetX = 0;
-        targetY = 0;
-        kickTilt();
-    });
-}
-
-/* ---------- Apps showcase: pin and swap ---------- */
-
-const showcaseWrap = document.getElementById('apps');
-const showcasePanels = showcaseWrap ? [...showcaseWrap.querySelectorAll('.showcase-panel')] : [];
-const showcaseDots = showcaseWrap ? [...showcaseWrap.querySelectorAll('.showcase-dot')] : [];
-const showcaseCounter = document.getElementById('showcase-counter');
-const desktopQuery = window.matchMedia('(min-width: 1024px)');
-
-if (showcaseWrap && showcasePanels.length) {
-    let activeIndex = 0;
-    const setActive = (index) => {
-        if (index === activeIndex) return;
-        activeIndex = index;
-        showcasePanels.forEach((panel, i) => {
-            panel.classList.toggle('is-active', i === index);
-            panel.classList.toggle('is-passed', i < index);
-        });
-        showcaseDots.forEach((dot, i) => dot.classList.toggle('is-active', i === index));
-        if (showcaseCounter) showcaseCounter.textContent = `0${index + 1} / 0${showcasePanels.length}`;
-    };
-
-    let showcaseTicking = false;
-    const onShowcaseScroll = () => {
-        showcaseTicking = false;
-        if (!desktopQuery.matches) return;
-        const rect = showcaseWrap.getBoundingClientRect();
-        const range = showcaseWrap.offsetHeight - window.innerHeight;
-        if (range <= 0) return;
-        const progress = Math.min(Math.max(-rect.top / range, 0), 0.999);
-        setActive(Math.floor(progress * showcasePanels.length));
-    };
-    window.addEventListener('scroll', () => {
-        if (!showcaseTicking) {
-            showcaseTicking = true;
-            requestAnimationFrame(onShowcaseScroll);
-        }
     }, { passive: true });
+    addEventListener('resize', () => { measure(); follow(); });
+    document.fonts?.ready.then(() => { measure(); follow(); });
+    measure();
+    follow();
 
-    const applyMode = () => {
-        if (desktopQuery.matches) {
-            onShowcaseScroll();
-        } else {
-            showcasePanels.forEach((panel) => panel.classList.remove('is-passed'));
-            showcasePanels.forEach((panel) => panel.classList.add('is-active'));
-        }
+    const choose = (i) => {
+        show(i);
+        if (!pinned) return;
+        // The stage is held still, so the page can move underneath it unseen
+        const top = apps.getBoundingClientRect().top;
+        const held = top <= 1 && top >= stage.offsetHeight - apps.offsetHeight - 1;
+        scrollTo({ top: top + scrollY + step() * (i + 0.4), behavior: held ? 'instant' : 'smooth' });
     };
-    desktopQuery.addEventListener('change', applyMode);
-    applyMode();
-}
-
-/* ---------- Experience timeline fill ---------- */
-
-const timeline = document.getElementById('timeline');
-const timelineFill = document.getElementById('timeline-fill');
-if (timeline && timelineFill) {
-    let timelineTicking = false;
-    const updateFill = () => {
-        timelineTicking = false;
-        const rect = timeline.getBoundingClientRect();
-        const progress = Math.min(Math.max((window.innerHeight * 0.72 - rect.top) / rect.height, 0), 1);
-        timelineFill.style.height = `${progress * 100}%`;
-    };
-    window.addEventListener('scroll', () => {
-        if (!timelineTicking) {
-            timelineTicking = true;
-            requestAnimationFrame(updateFill);
-        }
-    }, { passive: true });
-    updateFill();
-}
-
-/* ---------- Dock: scrollspy + sliding indicator ---------- */
-
-const dock = document.getElementById('dock');
-const dockIndicator = document.getElementById('dock-indicator');
-const dockItems = dock ? [...dock.querySelectorAll('.dock-item')] : [];
-const spySections = [...document.querySelectorAll('[data-spy]')];
-
-const moveIndicator = (item) => {
-    if (!dockIndicator || !item) return;
-    dockIndicator.style.left = `${item.offsetLeft}px`;
-    dockIndicator.style.width = `${item.offsetWidth}px`;
-};
-
-const activateDock = (name) => {
-    const item = dockItems.find((el) => el.dataset.dock === name);
-    if (!item || item.classList.contains('is-active')) return;
-    dockItems.forEach((el) => el.classList.toggle('is-active', el === item));
-    moveIndicator(item);
-};
-
-if (dock && dockItems.length && spySections.length) {
-    requestAnimationFrame(() => moveIndicator(dockItems.find((el) => el.classList.contains('is-active'))));
-    window.addEventListener('resize', () => {
-        moveIndicator(dockItems.find((el) => el.classList.contains('is-active')));
-    });
-
-    if ('IntersectionObserver' in window) {
-        const spyObserver = new IntersectionObserver((entries) => {
-            entries.forEach((entry) => {
-                if (entry.isIntersecting) activateDock(entry.target.dataset.spy);
-            });
-        }, { rootMargin: '-42% 0px -50% 0px' });
-        spySections.forEach((section) => spyObserver.observe(section));
-    }
-
-    dockItems.forEach((item) => {
-        item.addEventListener('click', () => activateDock(item.dataset.dock));
-    });
-}
-
-/* ---------- Side projects: drag to scroll ---------- */
-
-const carousel = document.getElementById('carousel');
-if (carousel && matchMedia('(pointer: fine)').matches) {
-    let isDown = false, startX = 0, startScroll = 0, moved = false;
-    carousel.addEventListener('pointerdown', (e) => {
-        isDown = true;
-        moved = false;
-        startX = e.clientX;
-        startScroll = carousel.scrollLeft;
-    });
-    window.addEventListener('pointermove', (e) => {
-        if (!isDown) return;
-        const dx = e.clientX - startX;
-        if (Math.abs(dx) > 6 && !moved) {
-            moved = true;
-            carousel.classList.add('is-dragging');
-        }
-        if (moved) carousel.scrollLeft = startScroll - dx;
-    });
-    window.addEventListener('pointerup', () => {
-        isDown = false;
-        carousel.classList.remove('is-dragging');
-    });
-}
-
-/* ---------- Magnetic buttons ---------- */
-
-if (!reducedMotion && matchMedia('(pointer: fine)').matches) {
-    document.querySelectorAll('.magnetic').forEach((el) => {
-        el.addEventListener('mousemove', (e) => {
-            const rect = el.getBoundingClientRect();
-            const dx = (e.clientX - (rect.left + rect.width / 2)) / rect.width;
-            const dy = (e.clientY - (rect.top + rect.height / 2)) / rect.height;
-            el.style.transform = `translate(${dx * 6}px, ${dy * 6}px)`;
-        });
-        el.addEventListener('mouseleave', () => {
-            el.style.transform = '';
+    buttons.forEach((b, i) => {
+        b.addEventListener('click', () => choose(i));
+        b.addEventListener('keydown', (e) => {
+            const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+            if (!by) return;
+            e.preventDefault();
+            const next = (i + by + buttons.length) % buttons.length;
+            buttons[next].focus({ preventScroll: true });
+            choose(next);
         });
     });
+
+    // Decode the screenshots before they are needed, so no swap stutters
+    new IntersectionObserver((entries, io) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        sources.forEach((src) => { const i = new Image(); i.src = src; i.decode().catch(() => {}); });
+    }, { rootMargin: '100% 0px' }).observe(apps);
 }
 
-/* ---------- Contact form ---------- */
+// ---------------------------------------------------------------------------
+// Stack: the row nearest the middle of the screen, or under the pointer,
+// slides its layer out.
+// ---------------------------------------------------------------------------
+const parts = [...document.querySelectorAll('.part')];
+if (parts.length) {
+    const slabs = [...document.querySelectorAll('.slab')];
+    const pick = (n) => [parts, slabs].forEach((set) => set.forEach((x, i) => x.classList.toggle('on', i === n)));
+    pick(0);
+    parts.forEach((p, i) => p.addEventListener('pointerenter', () => pick(i)));
+    const seen = new IntersectionObserver((entries) => {
+        entries.forEach((e) => { if (e.isIntersecting) pick(parts.indexOf(e.target)); });
+    }, { rootMargin: '-50% 0px -49% 0px' });
+    parts.forEach((p) => seen.observe(p));
+}
 
-const contactForm = document.getElementById('contact-form');
-const formStatus = document.getElementById('form-status');
+// Entrances
+const rising = document.querySelectorAll('.rest .section > h2, .part, .how-body .statement, .checks li, .exp-intro > *, .jobs > li, .project, .contact h2, .contact-body > *');
+if (!reducedMotion) {
+    const io = new IntersectionObserver((entries) => {
+        entries.filter((e) => e.isIntersecting).forEach((e, i) => {
+            e.target.style.setProperty('--d', `${i * 70}ms`);
+            e.target.classList.add('in');
+            // Hand the element back its own transitions once it has arrived
+            setTimeout(() => e.target.classList.remove('rise'), 1200 + i * 70);
+            io.unobserve(e.target);
+        });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    rising.forEach((x) => { x.classList.add('rise'); io.observe(x); });
+}
 
-if (contactForm && formStatus) {
-    contactForm.addEventListener('submit', (event) => {
-        event.preventDefault();
+// Side project clips play only while they are on screen
+const clips = document.querySelectorAll('[data-loop]');
+if (reducedMotion) clips.forEach((v) => { v.controls = true; });
+else {
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+        if (e.isIntersecting) e.target.play().catch(() => {}); else e.target.pause();
+    }), { threshold: 0.25 });
+    clips.forEach((v) => io.observe(v));
+}
 
-        const name = document.getElementById('name')?.value.trim();
-        const email = document.getElementById('email')?.value.trim();
-        const message = document.getElementById('message')?.value.trim();
-
-        if (!name || !email || !message) {
-            formStatus.classList.remove('hidden');
-            formStatus.classList.remove('text-mint');
-            formStatus.classList.add('text-coral');
-            formStatus.textContent = 'Fill in your name, email and message to send.';
-            return;
-        }
-
-        const subject = encodeURIComponent(`Portfolio inquiry from ${name}`);
-        const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\n\n${message}`);
-        window.location.href = `mailto:brownjulius980@gmail.com?subject=${subject}&body=${body}`;
-
-        formStatus.classList.remove('hidden');
-        formStatus.classList.remove('text-coral');
-        formStatus.classList.add('text-mint');
-        formStatus.textContent = 'Opening your email client to send the message.';
+// Copy email
+const copy = document.querySelector('[data-copy]');
+if (copy && navigator.clipboard) {
+    copy.hidden = false;
+    copy.setAttribute('aria-live', 'polite');
+    copy.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(copy.dataset.copy);
+            copy.textContent = 'Copied';
+        } catch { copy.textContent = 'Couldn’t copy'; }
+        setTimeout(() => { copy.textContent = 'Copy email'; }, 1800);
     });
+}
+
+// Light and dark: the button wins and is remembered, otherwise follow the device
+const theme = document.querySelector('.theme');
+if (theme) {
+    const root = document.documentElement;
+    const device = matchMedia('(prefers-color-scheme: dark)');
+    const set = (t) => {
+        root.dataset.theme = t;
+        theme.setAttribute('aria-pressed', t === 'dark');
+        document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#143F32' : '#BDF0D3';
+    };
+    const saved = () => { try { return localStorage.theme; } catch { return undefined; } };
+    set(root.dataset.theme);
+    theme.hidden = false;
+    theme.addEventListener('click', () => {
+        const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        try { localStorage.theme = next; } catch { /* private browsing: lasts for this visit */ }
+        if (document.startViewTransition && !reducedMotion) document.startViewTransition(() => set(next)); else set(next);
+    });
+    device.addEventListener('change', (e) => { if (!saved()) set(e.matches ? 'dark' : 'light'); });
 }
