@@ -169,6 +169,83 @@ if (copy && navigator.clipboard) {
     });
 }
 
+// The hero portrait comes alive: eyes follow the cursor, brows lift now and then,
+// the head tilts a touch. The plain image stays if anything here fails.
+const me = document.querySelector('.hero .me');
+if (me && !reducedMotion) (async () => {
+    const text = await (await fetch(me.src)).text();
+    const svg = document.importNode(new DOMParser().parseFromString(text, 'image/svg+xml').documentElement, true);
+    const irises = [...svg.querySelectorAll('g[clip-path="url(#e0)"], g[clip-path="url(#e1)"]')].map((g) => {
+        const inner = document.createElementNS(svg.namespaceURI, 'g');
+        inner.append(...g.childNodes);
+        g.append(inner);
+        return inner;
+    });
+    const brows = [...svg.querySelectorAll('path[d^="M195 265"], path[d^="M354 268"]')];
+    const face = svg.querySelector('g[transform]');
+    if (irises.length !== 2 || brows.length !== 2 || !face) return;
+    const head = document.createElementNS(svg.namespaceURI, 'g');
+    face.replaceWith(head);
+    head.append(face);
+
+    svg.removeAttribute('width');
+    svg.removeAttribute('height');
+    svg.setAttribute('preserveAspectRatio', 'xMinYMin slice');
+    svg.setAttribute('class', 'me');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', me.alt);
+    svg.style.animation = 'none';
+    await Promise.allSettled(me.getAnimations().map((x) => x.finished));
+    me.replaceWith(svg);
+
+    // [now, target, how slowly it gets there in ms]
+    const move = { x: [0, 0, 90], y: [0, 0, 90], brow: [0, 0, 80], tilt: [0, 0, 450] };
+    let frame = 0, last = 0, onScreen = true, lastPointer = -1e9;
+    const draw = (now) => {
+        const dt = Math.min(now - last, 50);
+        last = now;
+        let busy = false;
+        Object.values(move).forEach((m) => {
+            m[0] += (m[1] - m[0]) * (1 - Math.exp(-dt / m[2]));
+            if (Math.abs(m[1] - m[0]) < 0.01) m[0] = m[1]; else busy = true;
+        });
+        irises.forEach((g) => g.setAttribute('transform', `translate(${move.x[0].toFixed(2)} ${move.y[0].toFixed(2)})`));
+        brows.forEach((b) => b.setAttribute('transform', `translate(0 ${(-move.brow[0]).toFixed(2)})`));
+        head.setAttribute('transform', `rotate(${move.tilt[0].toFixed(3)} 1538 1640)`);
+        frame = busy && onScreen ? requestAnimationFrame(draw) : 0;
+    };
+    const go = (to) => {
+        Object.entries(to).forEach(([k, v]) => { move[k][1] = v; });
+        if (!frame && onScreen) { last = performance.now(); frame = requestAnimationFrame(draw); }
+    };
+    new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; if (onScreen) go({}); }).observe(svg);
+
+    addEventListener('pointermove', (e) => {
+        if (e.pointerType !== 'mouse' || !onScreen) return;
+        lastPointer = performance.now();
+        const r = svg.getBoundingClientRect();
+        const eyes = { x: r.left + r.width / 2, y: r.top + r.width * 0.25 };
+        go({ x: 11 * clamp((e.clientX - eyes.x) / (innerWidth * 0.35), -1, 1), y: 2.5 * clamp((e.clientY - eyes.y) / (innerHeight * 0.4), -1, 1) });
+    }, { passive: true });
+    document.documentElement.addEventListener('pointerleave', () => go({ x: 0, y: 0 }));
+
+    // Small moments at uneven gaps
+    const between = (a, b) => a + Math.random() * (b - a);
+    const moment = () => {
+        if (onScreen && !document.hidden) {
+            go({ tilt: between(-1.2, 1.2) });
+            if (Math.random() < 0.45) { go({ brow: 7 }); setTimeout(() => go({ brow: 0 }), between(450, 800)); }
+            // Nobody moving a mouse: glance to one side and back
+            if (performance.now() - lastPointer > 5000) {
+                go({ x: between(7, 11) * (Math.random() < 0.5 ? -1 : 1), y: 0 });
+                setTimeout(() => { if (performance.now() - lastPointer > 1500) go({ x: 0, y: 0 }); }, between(900, 1600));
+            }
+        }
+        setTimeout(moment, between(4000, 8000));
+    };
+    setTimeout(moment, 2500);
+})().catch(() => {});
+
 // Light and dark: the button wins and is remembered, otherwise follow the device
 const theme = document.querySelector('.theme');
 if (theme) {
