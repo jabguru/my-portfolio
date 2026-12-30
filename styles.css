@@ -129,7 +129,7 @@ h3 { font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.015
 .js .apps-body { flex: 1; display: grid; grid-template-columns: auto 1fr minmax(250px, min(20vw, 400px)); column-gap: 3vw; padding-top: 32px; }
 /* When a whole app fits on the screen, the stage holds still and scrolling moves
    through the names. Otherwise the section scrolls past and the names are tapped. */
-.apps.pinned { height: calc(100svh + 6 * 45svh); }
+.apps.pinned { height: calc(100svh + 7 * 45svh); }
 .apps.pinned .apps-stage { position: sticky; top: 0; }
 .app-names { grid-area: 1 / 1; display: grid; justify-items: start; align-self: center; z-index: 1; }
 .app-names button { font-size: clamp(32px, min(3.8vw, 9svh), 92px); font-weight: 900; font-stretch: 112%; letter-spacing: -.045em; line-height: 1; opacity: .42; border-radius: 6px; transform-origin: 0 50%; transition: opacity .45s var(--ease), translate .6s var(--ease); }
@@ -186,7 +186,7 @@ h3 { font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.015
 .part li img { width: 32px; height: 32px; padding: 7px; object-fit: contain; border-radius: 26%; background: var(--tile); }
 
 /* How I work ------------------------------------------------------------------ */
-/* A drawn ship with the six apps as its cargo. The sea it floats on is the
+/* A drawn ship with the apps as its cargo. The sea it floats on is the
    background of the words below. */
 .how { background: linear-gradient(var(--sky) 60px, var(--green) 0); color: var(--paper); padding-bottom: var(--gap-section); }
 .harbour { position: relative; overflow: clip; height: min(44vw, 74svh); --ship: min(64vw, 128svh); background: linear-gradient(var(--sky) calc(100% - 6px), var(--green) 0); color: var(--on-sky); padding-top: clamp(48px, 5vw, 96px); }
@@ -295,7 +295,7 @@ h3 { font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.015
     .js .apps-stage { min-height: 0; padding-block: 28px 44px; }
     .js .apps h2 { font-size: 20px; }
     .js .apps-body { grid-template-columns: 1fr; grid-template-rows: auto auto auto; row-gap: 22px; padding-top: 14px; }
-    .app-names { grid-template-columns: repeat(3, auto); justify-content: space-between; column-gap: 14px; }
+    .app-names { grid-template-columns: repeat(4, auto); justify-content: space-between; column-gap: 8px; }
     .app-names button { font-size: 18px; font-weight: 700; font-stretch: 100%; letter-spacing: -.02em; min-height: 44px; opacity: .6; }
     .js .app { grid-area: 2 / 1 / 4 / 2; }
     .js .app-text { grid-area: 1 / 1; align-self: start; }
@@ -363,6 +363,7 @@ h3 { font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.015
     .js .rise, .js .bar i { opacity: 1; transform: none; }
 }
 @media (max-width: 350px) {
+    .app-names { grid-template-columns: repeat(3, auto); }
     .contact a[href^="mailto"] { font-size: 20px; }
     .foot { font-size: 15px; }
 }
